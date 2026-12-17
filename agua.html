@@ -1,0 +1,54 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Água</title>
+<link rel="manifest" href="agua.webmanifest"><link rel="apple-touch-icon" href="agua-180.png"><link rel="icon" href="agua-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Água"><meta name="theme-color" content="#2f6bff">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#141a33;--mute:#6b7290;--track:#e8eefc;--btn:#f1f4fb}
+:root[data-mode=dark]{color-scheme:dark;--bg:#0d1226;--ink:#eef1fb;--mute:#a3abc9;--track:#18213f;--btn:#18203d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
+.top{text-align:center}.top h1{margin:0;font-size:22px;font-weight:800}.top p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.glass{position:relative;width:min(62vw,240px);aspect-ratio:3/4;border-radius:22px 22px 46px 46px;background:var(--track);overflow:hidden;border:4px solid #b9c6ff}
+.water{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#7fb0ff,#2f6bff);transition:height .7s cubic-bezier(.2,.8,.2,1)}
+.water svg{position:absolute;left:0;top:-14px;width:200%;height:16px;animation:wave 3s linear infinite}
+@keyframes wave{to{transform:translateX(-50%)}}
+.num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;z-index:2}
+.num b{font-size:64px;line-height:1;letter-spacing:-.03em}.num span{font-size:15px;font-weight:700;opacity:.8}
+.dots{display:flex;gap:8px;margin-top:14px}.dots i{width:14px;height:14px;border-radius:50%;background:var(--track);border:2px solid #b9c6ff}.dots i.on{background:#2f6bff;border-color:#2f6bff}
+.ctr{width:100%;max-width:360px;display:grid;grid-template-columns:76px 1fr;gap:12px}
+button{font:inherit;border:0;border-radius:20px;min-height:72px;font-weight:800;cursor:pointer;transition:transform .12s}
+button:active{transform:scale(.96)}
+.add{background:#2f6bff;color:#fff;font-size:22px}.sub{background:var(--btn);color:var(--ink);font-size:30px}
+.goal{color:#17a56b}
+@media(prefers-reduced-motion:reduce){.water svg{animation:none}.water{transition:none}}
+</style></head><body>
+<main>
+  <div class="top"><h1>Água de hoje</h1><p id="msg">Meta: 8 copos de 250 ml</p></div>
+  <div style="display:flex;flex-direction:column;align-items:center">
+    <div class="glass" aria-hidden="true">
+      <div class="water" id="w"><svg viewBox="0 0 200 16" preserveAspectRatio="none"><path d="M0 8 Q25 0 50 8 T100 8 T150 8 T200 8 V16 H0Z" fill="#7fb0ff"/></svg></div>
+      <div class="num"><b id="n">0</b><span>de 8 copos</span></div>
+    </div>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="ctr"><button class="sub" id="sub" aria-label="Tirar um copo">−</button><button class="add" id="add">+ 1 copo</button></div>
+</main>
+<script>
+const META=8,K='agua-dia';
+const mode=()=>{const h=new Date().getHours();document.documentElement.dataset.mode=(h>=6&&h<18)?'light':'dark'};mode();setInterval(mode,60000);
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+let st={d:hoje(),n:0};try{const s=JSON.parse(localStorage.getItem(K));if(s&&s.d===hoje())st=s}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}}
+let AC;function bip(f){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(f,AC.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.8,AC.currentTime+.12);g.gain.setValueAtTime(.18,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.25);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.26)}catch(e){}}
+function ritmo(){const h=new Date().getHours()+new Date().getMinutes()/60,esp=Math.max(0,Math.min(META,Math.floor((h-7)/(15/META))+1));
+  if(st.n>=META)return {t:'Meta batida! 💧',c:'goal'};if(st.n>=esp)return {t:'No ritmo',c:''};return {t:(esp-st.n)+' copo'+(esp-st.n>1?'s':'')+' atrás',c:''}}
+function draw(){if(st.d!==hoje())st={d:hoje(),n:0};
+  document.getElementById('n').textContent=st.n;document.getElementById('w').style.height=Math.min(100,st.n/META*100)+'%';
+  document.getElementById('dots').innerHTML=Array.from({length:META},(_,i)=>`<i class="${i<st.n?'on':''}"></i>`).join('');
+  const r=ritmo(),m=document.getElementById('msg');m.textContent=r.t;m.className=r.c;document.getElementById('sub').disabled=st.n===0;document.getElementById('sub').style.opacity=st.n?1:.4}
+document.getElementById('add').onclick=()=>{st.n++;save();draw();bip(520);navigator.vibrate&&navigator.vibrate(15)};
+document.getElementById('sub').onclick=()=>{if(st.n>0){st.n--;save();draw();bip(300)}};
+draw();setInterval(draw,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+</script></body></html>
