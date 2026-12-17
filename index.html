@@ -245,6 +245,15 @@ td.n2{text-align:right;white-space:nowrap;font-weight:700}
 .ck[aria-pressed=true],.food[aria-pressed=true],.pill[aria-pressed=true]{animation:pop .4s cubic-bezier(.2,.9,.3,1.4)}
 @media(prefers-reduced-motion:reduce){.now .nitem,.ck,.food,.pill,.toast{animation:none!important;transition:none!important}}
 @media(max-width:440px){.logo span{display:none}}
+.plano{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:16px;align-items:start}
+@media(max-width:860px){.plano{grid-template-columns:1fr}}
+.saldoc{border-radius:26px;background:linear-gradient(150deg,#ff7a1a,#ec4f86);color:#fff;padding:22px;display:flex;flex-direction:column;gap:6px}
+.saldoc .k{font-weight:700;opacity:.92}.saldoc .sv{font-size:clamp(40px,7vw,56px);font-weight:800;line-height:1;letter-spacing:-.03em}
+.sform{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}.sform input{background:rgba(255,255,255,.95);color:#141a33;border:0}.sform button{background:#141a33;color:#fff}
+.pfrase{font-size:16.5px;font-weight:600;margin-bottom:14px;background:var(--grn2);border-radius:16px;padding:12px 14px}
+.pm{display:grid;gap:6px}.pm .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.pm .t b{font-size:15.5px}.pm .sep{font-weight:800;color:light-dark(#0f7a4c,#5fe0a6);white-space:nowrap}
+.pbar{height:14px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}.pbar i{display:block;height:100%;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.pm .s{font-size:13px;color:var(--mute)}
 .upd{position:relative;display:grid;place-items:center;min-height:36px;width:40px;border-radius:12px;background:var(--soft);color:var(--ink);flex:none;text-decoration:none}
 .upd[aria-current=page]{background:var(--blue2);color:light-dark(var(--blue),#aebcff)}
 .upd .dot{position:absolute;top:5px;right:6px;width:9px;height:9px;border-radius:50%;background:#ec4f86;box-shadow:0 0 0 2px var(--bg)}
@@ -297,9 +306,14 @@ td.n2{text-align:right;white-space:nowrap;font-weight:700}
 <section data-view="financas" class="band"><div class="wrap">
   <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px">
     <h1>Finanças</h1>
-    <form id="fsaldo" style="display:flex;gap:8px;align-items:flex-end"><label>Saldo em conta<input id="saldo" inputmode="decimal" placeholder="0,00" style="max-width:140px"></label><button class="primary" type="submit">Salvar</button></form>
+    
   </div>
   <div class="chipsel" id="months"></div>
+</div></section>
+<section data-view="financas" class="band" style="padding-top:0"><div class="wrap plano">
+  <div class="saldoc"><span class="k">Saldo agora no Inter</span><b class="sv" id="sv">R$ 0</b><span class="xs" id="sem"></span>
+    <form id="fsaldo" class="sform"><input id="saldo" inputmode="decimal" placeholder="Novo saldo" aria-label="Saldo atual na conta"><button type="submit">Atualizar</button></form></div>
+  <div class="card"><h3>Plano do economista para o saldo</h3><p id="pfrase" class="pfrase"></p><div class="list" id="pmetas" style="gap:12px"></div><p class="xs mute" id="pnota" style="margin-top:10px"></p></div>
 </div></section>
 <section data-view="financas" class="band" style="padding-top:0"><div class="wrap fhero">
   <div class="bigfig"><div class="ring" aria-hidden="true"></div>
@@ -331,7 +345,7 @@ td.n2{text-align:right;white-space:nowrap;font-weight:700}
 </div></section>
 <section data-view="financas" class="band"><div class="wrap">
   <h2>Agentes financeiros</h2>
-  <p class="mute small" style="margin-bottom:14px;max-width:68ch">Eles leem as contas, os lançamentos e o saldo antes de responder. Jurídico e Investidor pesquisam na internet e mostram as fontes. Orientam; quem decide são vocês.</p>
+  <p class="mute small" style="margin-bottom:14px;max-width:68ch">Eles leem as contas, os lançamentos e o saldo antes de responder. Jurídico e Investidor pesquisam na internet e trazem tudo resumido aqui. Orientam; quem decide são vocês.</p>
   <div class="agents" id="agents"></div>
 </div></section>
 
@@ -635,7 +649,34 @@ function rInicio(){
 /* ---------- FINANÇAS ---------- */
 function billRow(c,m){const [y,mm]=m.split('-').map(Number),due=new Date(y,mm-1,c.d),p=isPago(c.key),late=!p&&due<today();
   return `<div class="bill ${p?'paid':late?'late':''}"><div class="bday">${c.d}<small>${MES[mm-1]}</small></div><div><div class="n">${esc(c.nome)} <span class="tag" style="background:color-mix(in srgb,${GRUPOS[c.g][1]} 18%,transparent)">${GRUPOS[c.g][0]}</span></div><div class="s">${esc(c.obs)}</div></div><div class="r"><span class="val">${brl(c.v)}</span><button type="button" class="pill" data-k="${c.key}" aria-pressed="${p}">${p?'Pago':late?'Venceu':'Marcar pago'}</button></div></div>`}
-function rFin(){
+function planoSaldo(){const S=Math.max(0,+cfg().saldo||0),t=today(),m=keyM(t),fimM=new Date(t.getFullYear(),t.getMonth()+1,0);
+  let bills=contasDo(m).filter(c=>!isPago(c.key)&&c.id!=='mercado').map(c=>({...c,dt:new Date(t.getFullYear(),t.getMonth(),Math.min(c.d,fimM.getDate())),need:c.v,res:0,vem:0}));
+  const fora=bills.filter(b=>b.id==='bb'&&m==='2026-12');bills=bills.filter(b=>!fora.includes(b));
+  const inf=aReceber().filter(l=>parseD(l.data)>=t&&parseD(l.data)<=fimM).map(l=>({dt:parseD(l.data),v:l.valor,n:l.desc||l.cat}));
+  const temLac=lansAll().some(l=>l.cat==='Aluguel Lacerda'&&l.data.slice(0,7)===m);
+  if(!temLac){const d=new Date(t.getFullYear(),t.getMonth(),Math.max(20,t.getDate()));if(d<=fimM)inf.push({dt:d,v:FIXA,n:'Aluguel de Lacerda (previsto)'})}
+  inf.sort((a,b)=>a.dt-b.dt);
+  const pr=b=>['aluguel','energisa'].includes(b.id)?1:['sogro','mae','cristiane'].includes(b.id)?3:2;
+  const ordem=[...bills].sort((a,b)=>(pr(a)-pr(b))||(a.dt-b.dt));
+  for(const f of inf){let left=f.v;for(const b of ordem){if(left<=0)break;if(b.dt<f.dt)continue;const g=Math.min(left,b.need-b.vem);if(g>0){b.vem+=g;left-=g}}}
+  const colchao=Math.min(S,190,Math.round(S*.16));let livre=S-colchao;
+  for(const b of ordem.filter(b=>pr(b)<3)){const g=Math.min(livre,b.need-b.vem);if(g>0){b.res+=g;livre-=g}}
+  let fam=ordem.filter(b=>pr(b)===3&&b.need-b.vem>0.5);
+  while(livre>0.5&&fam.length){const q=livre/fam.length;for(const b of fam){const g=Math.min(q,b.need-b.vem-b.res);b.res+=g;livre-=g}fam=fam.filter(b=>b.need-b.vem-b.res>0.5)}
+  ordem.forEach(b=>{b.res=Math.floor(b.res)});const usado=ordem.reduce((s,b)=>s+b.res,0);
+  return {S,guarda:S-usado,ordem,fora,inf,temLac}}
+function rPlano(){const p=planoSaldo(),c=cfg();
+  $('sv').textContent=brl(p.S);$('sem').textContent=c.saldoEm?'Atualizado '+new Date(c.saldoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Coloque o saldo de hoje para o economista dividir.';
+  const sep=p.ordem.filter(b=>b.res>0);
+  $('pfrase').textContent=!p.S?'Atualize o saldo ao lado e eu mostro como dividir.':sep.length?`${EU}, com ${brl0(p.S)} agora: `+sep.map(b=>`separe ${brl0(b.res)} para ${b.nome}`).join(', ')+(p.guarda>0?` e guarde ${brl0(p.guarda)} para imprevistos.`:'.'):`${EU}, as contas deste mês já estão cobertas pelo que entra. Guarde ${brl0(p.guarda)}.`;
+  $('pmetas').innerHTML=p.ordem.map(b=>{const pr=Math.min(100,b.res/b.need*100),pv=Math.min(100-pr,b.vem/b.need*100),falta=Math.max(0,b.need-b.res-b.vem),late=b.dt<today();
+    return `<div class="pm"><div class="t"><b>${esc(b.nome)} <span class="xs mute" style="font-weight:600">· ${late?'venceu':'vence'} ${pad(b.dt.getDate())}/${pad(b.dt.getMonth()+1)}</span></b><span class="sep">${b.res?'Separar '+brl0(b.res):'—'}</span></div>
+    <div class="pbar" role="img" aria-label="${esc(b.nome)}: ${Math.round(pr+pv)}% coberto"><i style="width:${pr}%;background:var(--grn)"></i><i style="width:${pv}%;background:light-dark(#9fe3c2,#2c7a57)"></i></div>
+    <div class="s">${brl0(b.need)} no total${b.vem?` · ${brl0(b.vem)} vêm do que entra até lá`:''}${falta?` · <b style="color:var(--ora)">faltam ${brl0(falta)}</b>`:' · coberto'}</div></div>`}).join('')||'<div class="empty">Nenhuma conta aberta neste mês.</div>';
+  $('pnota').innerHTML=[p.inf.length?'Entra até o fim do mês: '+p.inf.map(f=>`${esc(f.n)} ${brl0(f.v)} (${pad(f.dt.getDate())}/${pad(f.dt.getMonth()+1)})`).join(', ')+'.':'',
+    p.fora.length?p.fora.map(b=>`${esc(b.nome)} (${brl0(b.v)}) sai da conta do Banco do Brasil, não do Inter.`).join(' '):'',
+    'Ordem: casa primeiro, depois o que tem juros, depois a família. Verde escuro é o que separar agora; verde claro é o que vem do que vai entrar.'].filter(Boolean).join(' ')}
+function rFin(){rPlano();
   if(document.activeElement!==$('saldo'))$('saldo').value=cfg().saldo?String(cfg().saldo).replace('.',','):'';
   $('months').innerHTML=MONTHS.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===sel}">${mLabel(m)}/${m.slice(2,4)}</button>`).join('');
   const r=resumo(sel);
@@ -670,7 +711,7 @@ function agentCard(a){const s=D.agentes[a.id]||{},src=Array.isArray(s.fontes)?s.
   <form class="ask" data-agf="${a.id}"><input name="q" placeholder="Pergunte algo" maxlength="300" aria-label="Pergunta para ${a.nome}"><button type="submit">Enviar</button></form>
   <div class="xs mute" id="st_${a.id}">${s.em?'Última análise: '+new Date(s.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''}</div>
   <div class="ans" id="ans_${a.id}">${esc(s.texto||'')}</div>
-  ${src.length?`<div class="src"><b>Fontes</b>${src.slice(0,5).map(f=>`<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.title||f.url)}</a>`).join('')}</div>`:''}</div>`}
+  ${src.length?`<div class="xs mute"><b>Pesquisado em:</b> ${esc([...new Set(src.slice(0,5).map(f=>{try{return new URL(f.url).hostname.replace(/^www\./,'')}catch(e){return ''}}).filter(Boolean))].join(', '))}</div>`:''}</div>`}
 function contexto(){return JSON.stringify({hoje:ymd(today()),saldoEmConta:+cfg().saldo||0,rendaFixa:'R$ 1.500 do aluguel de Lacerda',proLabore:'média R$ 4.000, não garantido',
   meses:MONTHS.slice(0,4).map(m=>{const r=resumo(m);return {mes:m,saidas:Math.round(r.saidas),entradas:r.ent,faltaCobrir:Math.round(r.falta),contas:r.cs.map(c=>({nome:c.nome,dia:c.d,valor:c.v,pago:isPago(c.key),obs:c.obs}))}}),
   proximos10dias:proximas(10).map(c=>({nome:c.nome,data:ymd(c.dt),valor:c.v,atrasado:c.late})),
@@ -892,8 +933,8 @@ function sfx(k){if(!SOM)return;try{AC=AC||new (window.AudioContext||window.webki
     tab:()=>tone(620,0,.05,'sine',.06)})[k]?.()}catch(e){}
   try{if(k!=='click'&&k!=='tab')navigator.vibrate?.(k==='del'?20:[15,30,15])}catch(e){}}
 const toastEl=document.createElement('div');toastEl.className='toast';toastEl.setAttribute('role','status');document.body.appendChild(toastEl);let tT;
-const APP_V='2026.12.17-2';
-const NOTAS=[['2026.12.17-2','Botão de atualização','O círculo no topo busca a versão nova sozinho. Não precisa mais subir arquivo no GitHub.'],['2026.12.17-1','Agenda da Ruah','Os compromissos do Vini na agenda da Ruah aparecem na agenda do casal.'],['2026.12.16-1','Ícone da casinha','Ícone novo para instalar no iPhone e no PC.']];
+const APP_V='2026.12.17-3';
+const NOTAS=[['2026.12.17-3','Saldo e plano do economista','Saldo do Inter em destaque e o plano que divide o dinheiro entre as contas, com barras de quanto falta.'],['2026.12.17-2','Botão de atualização','O círculo no topo busca a versão nova sozinho. Não precisa mais subir arquivo no GitHub.'],['2026.12.17-1','Agenda da Ruah','Os compromissos do Vini na agenda da Ruah aparecem na agenda do casal.'],['2026.12.16-1','Ícone da casinha','Ícone novo para instalar no iPhone e no PC.']];
 const NOCLAUDE=/github\.io$/.test(location.hostname);let UON=null,UBUSY=false;
 function vNum(v){return String(v||'').replace(/\D/g,'')}
 async function checkUpd(manual){if(!NOCLAUDE){UON={v:APP_V};updUI();return}
